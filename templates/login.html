@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>PrivacyPulse — Secure Login</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080c14;--bg2:#0d1220;--bg3:#111827;
+  --dp:#00e5c3;--dp2:#00b89e;--dp-glow:rgba(0,229,195,0.15);--dp-dark:rgba(0,229,195,0.06);
+  --text:#e8eaf0;--text2:#8892a4;--text3:#4a5568;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);
+  --danger:#ef4444;
+  --fm:'Syne',sans-serif;--fs:'Instrument Serif',serif;--mono:'JetBrains Mono',monospace;
+}
+html{height:100%}
+body{
+  background:var(--bg);color:var(--text);font-family:var(--fm);
+  min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  overflow:hidden;position:relative;
+}
+canvas{position:fixed;inset:0;z-index:0;pointer-events:none;}
+
+/* ── Login card ────────────────────────────────────────────── */
+.login-wrap{
+  position:relative;z-index:10;
+  width:100%;max-width:420px;padding:1rem;
+}
+.login-card{
+  background:linear-gradient(145deg,rgba(13,18,32,0.96),rgba(11,15,26,0.98));
+  border:1px solid var(--border2);border-radius:20px;
+  padding:2.75rem 2.5rem;
+  box-shadow:0 32px 80px rgba(0,0,0,0.5), 0 0 0 1px rgba(0,229,195,0.04);
+  backdrop-filter:blur(20px);
+}
+
+/* top glow accent */
+.login-card::before{
+  content:'';position:absolute;top:-1px;left:15%;right:15%;height:2px;
+  background:linear-gradient(to right,transparent,var(--dp),transparent);
+  border-radius:2px;
+}
+
+.brand{display:flex;align-items:center;gap:0.65rem;margin-bottom:2rem;justify-content:center;}
+.brand-hex{width:36px;height:36px;}
+.brand-name{font-size:1.35rem;font-weight:800;letter-spacing:-0.5px;}
+.brand-name em{color:var(--dp);font-style:normal;}
+
+.login-title{font-size:1.5rem;font-weight:800;letter-spacing:-0.5px;margin-bottom:0.35rem;text-align:center;}
+.login-sub{font-size:0.85rem;color:var(--text2);text-align:center;font-family:var(--fs);font-style:italic;margin-bottom:2rem;}
+
+.form-field{margin-bottom:1.1rem;}
+.form-field label{
+  display:block;font-size:0.67rem;font-weight:700;
+  letter-spacing:1.2px;text-transform:uppercase;
+  color:var(--text2);font-family:var(--mono);margin-bottom:0.45rem;
+}
+.input-wrap{position:relative;}
+.input-ico{
+  position:absolute;left:0.85rem;top:50%;transform:translateY(-50%);
+  font-size:0.9rem;color:var(--text3);pointer-events:none;
+}
+.form-input{
+  width:100%;padding:0.72rem 0.85rem 0.72rem 2.4rem;
+  border-radius:8px;background:var(--bg3);
+  border:1px solid var(--border);color:var(--text);
+  font-family:var(--mono);font-size:0.85rem;outline:none;
+  transition:border-color 0.2s,box-shadow 0.2s;
+}
+.form-input:focus{border-color:var(--dp);box-shadow:0 0 0 3px rgba(0,229,195,0.08);}
+.form-input::placeholder{color:var(--text3);}
+
+.toggle-pw{
+  position:absolute;right:0.85rem;top:50%;transform:translateY(-50%);
+  background:none;border:none;color:var(--text3);cursor:pointer;font-size:0.85rem;
+  padding:0;transition:color 0.18s;
+}
+.toggle-pw:hover{color:var(--dp);}
+
+.demo-pill{
+  display:flex;align-items:center;gap:0.5rem;
+  padding:0.55rem 0.85rem;border-radius:8px;
+  background:rgba(0,229,195,0.04);border:1px solid rgba(0,229,195,0.1);
+  margin-bottom:1.25rem;font-size:0.72rem;font-family:var(--mono);color:var(--text2);
+  cursor:pointer;transition:all 0.18s;
+}
+.demo-pill:hover{background:rgba(0,229,195,0.08);border-color:rgba(0,229,195,0.2);}
+.demo-pill span{color:var(--dp);font-weight:700;}
+
+.btn-login{
+  width:100%;padding:0.82rem;border-radius:8px;border:none;cursor:pointer;
+  background:var(--dp);color:#041310;font-family:var(--fm);
+  font-weight:800;font-size:0.95rem;letter-spacing:0.2px;
+  transition:all 0.2s;margin-bottom:1.25rem;position:relative;overflow:hidden;
+}
+.btn-login:hover{background:#00ffd5;box-shadow:0 0 32px rgba(0,229,195,0.38);transform:translateY(-1px);}
+.btn-login:active{transform:translateY(0);}
+
+.error-box{
+  padding:0.7rem 1rem;border-radius:8px;margin-bottom:1.1rem;
+  background:rgba(239,68,68,0.07);border:1px solid rgba(239,68,68,0.2);
+  color:#fca5a5;font-size:0.8rem;font-family:var(--mono);
+  display:flex;align-items:center;gap:0.5rem;
+}
+
+.accounts-list{
+  border-top:1px solid var(--border);padding-top:1.1rem;margin-top:0.25rem;
+}
+.accounts-title{font-size:0.65rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--text3);font-family:var(--mono);margin-bottom:0.7rem;}
+.account-row{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:0.4rem 0;font-size:0.75rem;font-family:var(--mono);
+  border-bottom:1px solid var(--border);
+}
+.account-row:last-child{border-bottom:none;}
+.account-user{color:var(--dp);}
+.account-pw{color:var(--text3);}
+.account-role{
+  padding:0.15rem 0.5rem;border-radius:4px;font-size:0.62rem;font-weight:700;
+  background:var(--dp-dark);color:var(--dp);border:1px solid rgba(0,229,195,0.12);
+}
+
+/* lock animation */
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.shake{animation:shake 0.35s ease;}
+</style>
+</head>
+<body>
+<canvas id="bg-canvas"></canvas>
+
+<div class="login-wrap">
+  <div class="login-card">
+    <!-- Brand -->
+    <div class="brand">
+      <svg class="brand-hex" viewBox="0 0 36 36" fill="none">
+        <polygon points="18,3 32,11 32,25 18,33 4,25 4,11" stroke="var(--dp)" stroke-width="1.5" fill="none"/>
+        <polygon points="18,9 27,14 27,22 18,27 9,22 9,14" fill="var(--dp)" opacity="0.15"/>
+        <circle cx="18" cy="18" r="4" fill="var(--dp)"/>
+      </svg>
+      <span class="brand-name">Privacy<em>Pulse</em></span>
+    </div>
+
+    <div class="login-title">Secure Access</div>
+    <div class="login-sub">Privacy-Preserving ML Research Platform</div>
+
+    {% if error %}
+    <div class="error-box" id="err-box">⚠ {{ error }}</div>
+    {% endif %}
+
+    <form method="POST" action="/login" id="login-form">
+      <div class="form-field">
+        <label>Username</label>
+        <div class="input-wrap">
+          <span class="input-ico">◈</span>
+          <input class="form-input" type="text" name="username" id="uname"
+                 placeholder="Enter username" autocomplete="username" required/>
+        </div>
+      </div>
+      <div class="form-field">
+        <label>Password</label>
+        <div class="input-wrap">
+          <span class="input-ico">⬡</span>
+          <input class="form-input" type="password" name="password" id="pw"
+                 placeholder="Enter password" autocomplete="current-password" required/>
+          <button type="button" class="toggle-pw" onclick="togglePw()" id="pw-eye">👁</button>
+        </div>
+      </div>
+
+      <!-- Quick-fill demo -->
+      <div class="demo-pill" onclick="fillDemo()">
+        ⚡ Quick fill demo — <span>analyst / privacy123</span>
+      </div>
+
+      <button type="submit" class="btn-login" id="btn-login">Sign In →</button>
+    </form>
+
+    <!-- Accounts reference -->
+    <div class="accounts-list">
+      <div class="accounts-title">Available Accounts</div>
+      <div class="account-row">
+        <span class="account-user">analyst</span>
+        <span class="account-pw">privacy123</span>
+        <span class="account-role">Analyst</span>
+      </div>
+      <div class="account-row">
+        <span class="account-user">demo</span>
+        <span class="account-pw">demo1234</span>
+        <span class="account-role">Viewer</span>
+      </div>
+      <div class="account-row">
+        <span class="account-user">admin</span>
+        <span class="account-pw">pulse@2025</span>
+        <span class="account-role">Admin</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/static/js/bg3d.js"></script>
+<script>
+function togglePw(){
+  const pw=document.getElementById("pw");
+  const eye=document.getElementById("pw-eye");
+  pw.type = pw.type==="password"?"text":"password";
+  eye.textContent = pw.type==="password"?"👁":"🙈";
+}
+function fillDemo(){
+  document.getElementById("uname").value="analyst";
+  document.getElementById("pw").value="privacy123";
+  document.getElementById("uname").dispatchEvent(new Event("input"));
+}
+document.getElementById("login-form").addEventListener("submit",function(e){
+  const btn=document.getElementById("btn-login");
+  btn.textContent="Authenticating…"; btn.disabled=true;
+});
+// Shake on error
+{% if error %}
+document.querySelector(".login-card").classList.add("shake");
+{% endif %}
+</script>
+</body>
+</html>

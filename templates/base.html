@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>{% block title %}PrivacyPulse{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="/static/css/style.css"/>
+</head>
+<body>
+<canvas id="bg-canvas"></canvas>
+
+<nav class="navbar">
+  <a href="/" class="nav-brand">
+    <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+      <polygon points="11,2 20,7 20,15 11,20 2,15 2,7" stroke="var(--dp)" stroke-width="1.5" fill="none"/>
+      <polygon points="11,6 16,9 16,13 11,16 6,13 6,9" fill="var(--dp)" opacity="0.3"/>
+      <circle cx="11" cy="11" r="2.5" fill="var(--dp)"/>
+    </svg>
+    <span class="brand-name">Privacy<em>Pulse</em></span>
+  </a>
+  <div class="nav-links">
+    <a href="/"   class="nav-link {% if request.path=='/'   %}active{% endif %}">Home</a>
+    <a href="/dp" class="nav-link nav-dp {% if request.path=='/dp' %}active{% endif %}">
+      <span class="dot dp-dot"></span>Differential Privacy
+    </a>
+    <a href="/fl" class="nav-link nav-fl {% if request.path=='/fl' %}active{% endif %}">
+      <span class="dot fl-dot"></span>Federated Learning
+    </a>
+  </div>
+  <div class="nav-right">
+    <div class="user-badge">
+      <span class="user-ico">◈</span>
+      <span class="user-name">{{ user }}</span>
+    </div>
+    <a href="/logout" class="btn-logout">Sign out</a>
+  </div>
+</nav>
+
+<main class="main-content">{% block content %}{% endblock %}</main>
+
+<footer class="footer">
+  <span>PrivacyPulse — CAT II · Privacy-Preserving ML on Fraudulent E-Commerce Data</span>
+  <span class="footer-tag">ε-DP · FedAvg · 5 Clients · 0 bytes raw data shared</span>
+</footer>
+
+<script src="/static/js/bg3d.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

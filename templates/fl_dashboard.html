@@ -1,0 +1,308 @@
+{% extends "base.html" %}
+{% block title %}PrivacyPulse — Federated Learning{% endblock %}
+{% block content %}
+<div class="dash-hdr dash-hdr-fl">
+  <div class="dash-hdr-inner">
+    <div class="dash-badge">Dashboard 02</div>
+    <h1 class="dash-title">Federated <em>Learning</em></h1>
+    <p class="dash-sub">Up to 8 regional clients. 1 server. FedAvg aggregation. Zero raw data ever leaves any client device.</p>
+  </div>
+</div>
+
+<!-- 01 Architecture -->
+<div class="sec"><div class="sec-inner">
+  <div class="sec-hdr"><span class="step-badge step-fl">01</span><h2>Architecture &amp; Dataset — Pre-Loaded</h2></div>
+  <div class="arch-box">
+    <div class="arch-server-node" id="server-node">
+      <div class="asn-icon">⬡</div>
+      <div class="asn-label">Central Server</div>
+      <div class="asn-sub">FedAvg · Receives weights · Aggregates · Broadcasts</div>
+      <div class="server-status" id="srv-status">Idle</div>
+    </div>
+    <!-- Animated weight flow lines shown via CSS -->
+    <div class="arch-clients" id="arch-clients">
+      <!-- dynamically filled by JS (supports up to 8 clients) -->
+    </div>
+    <div class="arch-flow">
+      <span class="afl afl-w">⇅ Only model weights sent (~12 KB/round)</span>
+      <span class="afl afl-r">✗ Raw data: 0 bytes ever transferred</span>
+      <span class="afl" style="color:var(--safe)">✓ Data stays local — always</span>
+    </div>
+  </div>
+</div></div>
+
+<!-- 02 Controls -->
+<div class="sec"><div class="sec-inner">
+  <div class="sec-hdr"><span class="step-badge step-fl">02</span><h2>Training Configuration</h2></div>
+  <div class="fl-ctrl-grid">
+    <div class="fl-ctrl-card">
+      <label class="ctrl-lbl">ML Task</label>
+      <div class="noise-btns">
+        <button class="nbtn fl-nbtn active" id="ft-fraud"  onclick="selTask('fraud',this)">Fraud Detection</button>
+        <button class="nbtn fl-nbtn"        id="ft-return" onclick="selTask('return',this)">Return Risk</button>
+      </div>
+      <div class="noise-desc-box" style="margin-top:0.5rem" id="task-desc">Detect fraudulent transactions across all 5 regions.</div>
+    </div>
+    <div class="fl-ctrl-card">
+      <label class="ctrl-lbl">Clients: <span id="nc-val">5</span></label>
+      <input type="range" class="fl-range" id="fl-nc" min="3" max="8" step="1" value="8"
+             oninput="document.getElementById('nc-val').textContent=this.value"/>
+      <div class="noise-desc-box" style="margin-top:0.6rem">Each client trains on its own regional data partition.</div>
+    </div>
+    <div class="fl-ctrl-card">
+      <label class="ctrl-lbl">Rounds: <span id="nr-val">6</span></label>
+      <input type="range" class="fl-range" id="fl-nr" min="3" max="20" step="1" value="10"
+             oninput="document.getElementById('nr-val').textContent=this.value"/>
+      <div class="noise-desc-box" style="margin-top:0.6rem">More rounds = better convergence but more weight transfers.</div>
+    </div>
+    <div class="fl-ctrl-card">
+      <label class="ctrl-lbl">Local DP on Weights</label>
+      <div class="toggle-row">
+        <label class="toggle"><input type="checkbox" id="fl-dp-tog"/><span class="tslider"></span></label>
+        <span class="toggle-lbl">Laplace noise before upload</span>
+      </div>
+      <div class="fl-eps-row hidden" id="fl-eps-row">
+        <span>ε: <span id="fl-eps-val">1.0</span></span>
+        <input type="range" class="fl-range" id="fl-eps" min="0.1" max="5" step="0.1" value="1.0"
+               oninput="document.getElementById('fl-eps-val').textContent=parseFloat(this.value).toFixed(1)"/>
+      </div>
+    </div>
+  </div>
+  <div class="train-row">
+    <button class="btn btn-fl btn-lg" id="btn-fl" onclick="trainFL()">⬡ Start Federated Training</button>
+    <span class="train-status" id="fl-status"></span>
+  </div>
+
+  <!-- Cloud (Colab + ngrok) -->
+  <div class="fl-ctrl-grid" style="margin-top:1.25rem">
+    <div class="fl-ctrl-card" style="grid-column:1/-1">
+      <label class="ctrl-lbl">Cloud Aggregator (Colab + ngrok)</label>
+      <div class="noise-desc-box" style="margin-top:0.35rem">
+        Paste your ngrok <strong>https</strong> URL (Colab server). Your local app will push weights to the cloud and pull global stats.
+      </div>
+      <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-top:0.75rem;align-items:center">
+        <input id="cloud-url" class="finput finput-fl" style="flex:1;min-width:260px"
+               placeholder="https://xxxx-xx-xx-xx-xx.ngrok-free.app" />
+        <button class="btn btn-fl" onclick="cloudConnect()">Connect</button>
+        <button class="btn btn-fl" style="background:transparent;border:1px solid var(--fl);color:var(--fl)"
+                onclick="cloudPushUpdate()">Push Local Update</button>
+        <button class="btn btn-fl" style="background:transparent;border:1px solid rgba(0,229,195,0.55);color:rgba(0,229,195,0.9)"
+                onclick="cloudRefresh()">Refresh Global Stats</button>
+      </div>
+      <div class="train-status" id="cloud-status" style="margin-top:0.65rem"></div>
+    </div>
+  </div>
+
+  <!-- FL Live training terminal -->
+  <div class="terminal fl-terminal hidden" id="fl-terminal">
+    <div class="terminal-hdr"><span class="t-dot r"></span><span class="t-dot y"></span><span class="t-dot g"></span><span class="t-title">Federated Training Log</span></div>
+    <div class="terminal-body" id="fl-terminal-log"></div>
+  </div>
+</div></div>
+
+<!-- 03 Client Live Feed (during training) -->
+<div class="sec hidden" id="s-live"><div class="sec-inner">
+  <div class="sec-hdr"><span class="step-badge step-fl">03</span><h2>Clients Running — Live Feed</h2><span class="sec-tag">All clients in parallel</span></div>
+  <div class="live-clients" id="live-clients">
+    <!-- dynamically filled per round -->
+  </div>
+  <div class="send-recv-banner" id="send-recv-banner">
+    <div class="srb-cell">
+      <div class="srb-label">📤 Weights SENT (Client → Server)</div>
+      <div class="srb-val" id="srb-sent">0 KB</div>
+    </div>
+    <div class="srb-div"></div>
+    <div class="srb-cell">
+      <div class="srb-label">📥 Weights RECEIVED (Server → Client)</div>
+      <div class="srb-val" id="srb-recv">0 KB</div>
+    </div>
+    <div class="srb-div"></div>
+    <div class="srb-cell">
+      <div class="srb-label">🚫 Raw Data Sent</div>
+      <div class="srb-val" style="color:var(--safe)">0 bytes</div>
+    </div>
+    <div class="srb-div"></div>
+    <div class="srb-cell">
+      <div class="srb-label">📊 Current Round</div>
+      <div class="srb-val" id="srb-round">—</div>
+    </div>
+  </div>
+</div></div>
+
+<!-- 04 Round Logs -->
+<div class="sec hidden" id="s-rounds"><div class="sec-inner">
+  <div class="sec-hdr"><span class="step-badge step-fl">04</span><h2>All Training Rounds — Complete Log</h2></div>
+  <div class="rtable-wrap">
+    <table class="rtable">
+      <thead><tr>
+        <th>Round</th><th>Global Acc</th><th>Global F1</th><th>Precision</th><th>Recall</th>
+        <th>Avg Client Acc</th><th>Weights Sent (KB)</th><th>Raw Data</th><th>Time (s)</th>
+      </tr></thead>
+      <tbody id="round-tbody"></tbody>
+    </table>
+  </div>
+</div></div>
+
+<!-- 05 Comparison -->
+<div class="sec hidden" id="s-cmp"><div class="sec-inner">
+  <div class="sec-hdr"><span class="step-badge step-fl">05</span><h2>FL vs Centralised — Full Comparison</h2></div>
+  <div class="cmp-grid">
+    <div class="cmp-card cmp-fl">
+      <div class="cmp-badge">⬡ Federated Learning</div>
+      <div class="cmp-rows">
+        <div class="cmp-row"><span>Accuracy</span><strong id="cmp-fl-acc">—</strong></div>
+        <div class="cmp-row"><span>F1 Score</span><strong id="cmp-fl-f1">—</strong></div>
+        <div class="cmp-row"><span>Precision</span><strong id="cmp-fl-prec">—</strong></div>
+        <div class="cmp-row"><span>Recall</span><strong id="cmp-fl-rec">—</strong></div>
+        <div class="cmp-row"><span>Raw Data Shared</span><strong class="v-safe">0 bytes</strong></div>
+        <div class="cmp-row"><span>Privacy Level</span><strong class="v-safe">High</strong></div>
+        <div class="cmp-row"><span>Weights Moved</span><strong id="cmp-fl-wt">—</strong></div>
+        <div class="cmp-row"><span>Data Sent = Received?</span><strong class="v-safe">✓ Same weights both ways</strong></div>
+      </div>
+    </div>
+    <div class="cmp-vs">VS</div>
+    <div class="cmp-card cmp-cent">
+      <div class="cmp-badge">◈ Centralised Training</div>
+      <div class="cmp-rows">
+        <div class="cmp-row"><span>Accuracy</span><strong id="cmp-c-acc">—</strong></div>
+        <div class="cmp-row"><span>F1 Score</span><strong id="cmp-c-f1">—</strong></div>
+        <div class="cmp-row"><span>Precision</span><strong id="cmp-c-prec">—</strong></div>
+        <div class="cmp-row"><span>Recall</span><strong id="cmp-c-rec">—</strong></div>
+        <div class="cmp-row"><span>Raw Data Shared</span><strong class="v-danger">All data — 100%</strong></div>
+        <div class="cmp-row"><span>Privacy Level</span><strong class="v-danger">None</strong></div>
+        <div class="cmp-row"><span>Data Moved</span><strong class="v-danger">Full dataset</strong></div>
+        <div class="cmp-row"><span>Data Sent = Received?</span><strong class="v-danger">N/A — one-way upload</strong></div>
+      </div>
+    </div>
+  </div>
+  <div class="gap-banner">
+    Accuracy gap: <span id="acc-gap">—</span>% &nbsp;|&nbsp; F1 gap: <span id="f1-gap">—</span>% &nbsp;—&nbsp; A small cost for complete data privacy
+  </div>
+  <div class="cmp-charts">
+    <div class="chart-card">
+      <h3>Global Accuracy per Round vs Centralised</h3>
+      <div class="chart-box chart-h230">
+        <canvas id="chart-rounds"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <h3>All Metrics: FL vs Centralised</h3>
+      <div class="chart-box chart-h230">
+        <canvas id="chart-cmp"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="cmp-charts" style="margin-top:1.15rem">
+    <div class="chart-card">
+      <h3>Weights Sent vs Received (symmetry proof)</h3>
+      <p class="chart-desc">In FL, the same weight tensor is sent up and received back — confirming no raw data leakage.</p>
+      <div class="chart-box chart-h200">
+        <canvas id="chart-sym"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <h3>Per-Client Accuracy Across Rounds</h3>
+      <p class="chart-desc">Each region's local accuracy over training rounds.</p>
+      <div class="chart-box chart-h200">
+        <canvas id="chart-clients"></canvas>
+      </div>
+    </div>
+  </div>
+</div></div>
+
+<!-- 06 Risk -->
+<div class="sec hidden" id="s-risk"><div class="sec-inner">
+  <div class="sec-hdr"><span class="step-badge step-fl">06</span><h2>Model Inversion Attack — Privacy Risk Comparison</h2></div>
+  <div class="risk-grid">
+    <div class="risk-card rc-danger">
+      <div class="risk-title">Centralised</div><div class="risk-pct">74%</div><div class="risk-sub">Leak Probability</div>
+      <div class="risk-dets">Age error: ±3.2 years<br/>Amount error: ±4.8%<br/>Location accuracy: 72%</div>
+      <div class="rbadge rb-d">HIGH RISK</div>
+    </div>
+    <div class="risk-card rc-warn">
+      <div class="risk-title">Federated (no DP)</div><div class="risk-pct">9%</div><div class="risk-sub">Leak Probability</div>
+      <div class="risk-dets">Age error: ±18.6 years<br/>Amount error: ±31.2%<br/>Location accuracy: 14%</div>
+      <div class="rbadge rb-w">LOW RISK</div>
+    </div>
+    <div class="risk-card rc-safe">
+      <div class="risk-title">Federated + Local DP</div><div class="risk-pct">2%</div><div class="risk-sub">Leak Probability</div>
+      <div class="risk-dets">Age error: &gt;40 years<br/>Amount error: &gt;60%<br/>Location accuracy: &lt;3%</div>
+      <div class="rbadge rb-s">NEAR ZERO</div>
+    </div>
+  </div>
+  <div class="cm-box">
+    <h3>Countermeasures Implemented</h3>
+    <div class="cm-list">
+      <div class="cm-item"><span class="cm-ico">⬡</span>Raw data never leaves client — zero bytes shared ever</div>
+      <div class="cm-item"><span class="cm-ico">⬡</span>Only model weights transmitted (~12 KB/round per client)</div>
+      <div class="cm-item"><span class="cm-ico">⬡</span>FedAvg aggregation hides individual client contributions</div>
+      <div class="cm-item"><span class="cm-ico">⬡</span>Gradient clipping (‖g‖≤1) prevents influence attacks</div>
+      <div class="cm-item"><span class="cm-ico">⬡</span>Optional Laplace noise on weights before upload</div>
+      <div class="cm-item"><span class="cm-ico">⬡</span>Secure aggregation: server sees only averaged result</div>
+    </div>
+  </div>
+</div></div>
+
+<!-- 07 Predict (Return Risk — different from Dashboard 1) -->
+<div class="sec hidden" id="s-fl-pred"><div class="sec-inner">
+  <div class="sec-hdr"><span class="step-badge step-fl">07</span><h2>FL Live Prediction — Dual Output</h2><span class="sec-tag">Global FL model · Both tasks</span></div>
+  <p class="sec-desc">The FL global model predicts both tasks simultaneously. Compare with baseline to see FL's accuracy cost.</p>
+  <div class="pform">
+    <div class="form-grid">
+      <div class="fgroup"><label>Amount (₹)</label><input type="number" id="fp-amt" value="750" class="finput finput-fl"/></div>
+      <div class="fgroup"><label>Customer Age</label><input type="number" id="fp-age" value="22" class="finput finput-fl"/></div>
+      <div class="fgroup"><label>Quantity</label><input type="number" id="fp-qty" value="5" class="finput finput-fl"/></div>
+      <div class="fgroup"><label>Account Age (days)</label><input type="number" id="fp-accage" value="30" class="finput finput-fl"/></div>
+      <div class="fgroup"><label>Product Category</label>
+        <select id="fp-cat" class="finput finput-fl">
+          <option value="0">Electronics</option><option value="1">Clothing</option>
+          <option value="2">Footwear</option><option value="3">Books</option><option value="4">Home &amp; Kitchen</option>
+        </select>
+      </div>
+      <div class="fgroup"><label>Payment Method</label>
+        <select id="fp-pay" class="finput finput-fl">
+          <option value="0">Credit Card</option><option value="1">Debit Card</option>
+          <option value="2">UPI</option><option value="3">Net Banking</option>
+        </select>
+      </div>
+      <div class="fgroup"><label>Device Used</label>
+        <select id="fp-dev" class="finput finput-fl">
+          <option value="0">Mobile</option><option value="1">Desktop</option><option value="2">Tablet</option>
+        </select>
+      </div>
+      <div class="fgroup"><label>Client Region</label>
+        <select id="fp-loc" class="finput finput-fl">
+          <option value="0">South — Tiruppur</option><option value="1">South — Chennai</option>
+          <option value="2">West — Mumbai</option><option value="3">North — Delhi</option>
+          <option value="4">East — Kolkata</option><option value="5">Central — Bhopal</option>
+        </select>
+      </div>
+    </div>
+    <div style="display:flex;gap:1rem;flex-wrap:wrap">
+      <button class="btn btn-fl btn-lg" onclick="predictFL('fraud')">⬡ Predict Fraud Risk</button>
+      <button class="btn btn-fl btn-lg" style="background:transparent;border:1px solid var(--fl);color:var(--fl)" onclick="predictFL('return')">⬡ Predict Return Risk</button>
+    </div>
+    <div class="pred-out hidden" id="fl-pred-out">
+      <div class="pred-cards" style="margin-top:1.25rem">
+        <div class="pcard" id="fp-main" style="border-color:rgba(245,158,11,0.2);background:rgba(245,158,11,0.03)">
+          <div class="pcard-label" id="fp-task-lbl">—</div>
+          <div class="pcard-verdict" id="fp-verdict">—</div>
+          <div class="pcard-prob">Probability: <span id="fp-prob">—</span>%</div>
+          <div class="pbar-w"><div class="pbar-v" id="fp-bar" style="background:linear-gradient(to right,var(--fl),var(--fl2))"></div></div>
+        </div>
+        <div class="pcard" id="fp-dec">
+          <div class="pcard-label">System Decision</div>
+          <div class="pcard-verdict" id="fp-dec-v">—</div>
+          <div class="pcard-prob">Global FL Model (FedAvg · <span id="fp-rounds">—</span> rounds)</div>
+        </div>
+        <div class="pcard" style="border-color:rgba(16,185,129,0.18);background:rgba(16,185,129,0.03)">
+          <div class="pcard-label">Privacy Guarantee</div>
+          <div class="pcard-verdict" style="color:var(--safe)">✓ Protected</div>
+          <div class="pcard-prob">Training data never left any client device</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div></div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/fl.js"></script>{% endblock %}

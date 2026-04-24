@@ -1,0 +1,270 @@
+{% extends "base.html" %}
+{% block title %}PrivacyPulse — Differential Privacy{% endblock %}
+{% block content %}
+<div class="dash-hdr dash-hdr-dp">
+  <div class="dash-hdr-inner">
+    <div class="dash-badge">Dashboard 01</div>
+    <h1 class="dash-title">Differential <em>Privacy</em></h1>
+    <p class="dash-sub">Calibrated noise on gradients — mathematically guaranteed data protection with tunable privacy budget ε.</p>
+  </div>
+</div>
+
+<!-- 01 Dataset Status (auto-loaded) -->
+<div class="sec"><div class="sec-inner">
+  <div class="sec-hdr"><span class="step-badge step-dp">01</span><h2>Dataset — Auto-Loaded on Login</h2><span class="sec-tag">No manual upload needed</span></div>
+  <div class="dataset-status-bar" id="ds-bar">
+    <div class="dsb-loading" id="dsb-loading"><div class="spin"></div> Loading dataset into memory…</div>
+    <div class="dsb-ready hidden" id="dsb-ready">
+      <div class="dsb-cell"><span class="dsb-val" id="ds-n">—</span><span class="dsb-lbl">Transactions</span></div>
+      <div class="dsb-div"></div>
+      <div class="dsb-cell"><span class="dsb-val" id="ds-fraud">—</span><span class="dsb-lbl">Fraud Rate %</span></div>
+      <div class="dsb-div"></div>
+      <div class="dsb-cell"><span class="dsb-val" id="ds-ret">—</span><span class="dsb-lbl">Return Risk %</span></div>
+      <div class="dsb-div"></div>
+      <div class="dsb-cell"><span class="dsb-val" id="ds-feats">—</span><span class="dsb-lbl">Features</span></div>
+      <div class="dsb-div"></div>
+      <div class="dsb-cell"><span class="dsb-val" id="ds-chk" style="font-size:0.7rem;letter-spacing:0">—</span><span class="dsb-lbl">SHA-256</span></div>
+      <div class="dsb-div"></div>
+      <div class="dsb-cell"><span class="dsb-val" style="color:var(--safe)">✓</span><span class="dsb-lbl">Integrity OK</span></div>
+    </div>
+  </div>
+  <div class="sensitive-row" style="margin-top:0.85rem">
+    <span class="stag">🔒 Customer_Age</span><span class="stag">🔒 Transaction_Amount</span>
+    <span class="stag">🔒 Customer_Location</span><span class="stag">🔒 IP_Address</span><span class="stag">🔒 Billing_Address</span>
+  </div>
+</div></div>
+
+<!-- 02 Model & Privacy Controls -->
+<div class="sec"><div class="sec-inner">
+  <div class="sec-hdr"><span class="step-badge step-dp">02</span><h2>Select Model &amp; Privacy Settings</h2></div>
+  <div class="ctrl-grid">
+    <div class="ctrl-card">
+      <label class="ctrl-lbl">Privacy Budget ε (Epsilon)</label>
+      <div class="slider-row">
+        <input type="range" id="eps-slider" min="0.1" max="10" step="0.1" value="1.0" oninput="updateEps()"/>
+        <span class="eps-big" id="eps-val">1.0</span>
+      </div>
+      <div class="eps-track"><div class="eps-fill" id="eps-fill" style="width:9%"></div></div>
+      <div class="eps-level" id="eps-level">Strong Privacy</div>
+      <div class="eps-desc"  id="eps-desc">Moderate noise. Good balance of utility and protection.</div>
+    </div>
+    <div class="ctrl-card">
+      <label class="ctrl-lbl">Noise Mechanism</label>
+      <div class="noise-btns">
+        <button class="nbtn active" id="nb-gaussian"    onclick="selNoise('gaussian')">Gaussian</button>
+        <button class="nbtn"        id="nb-laplace"     onclick="selNoise('laplace')">Laplace</button>
+        <button class="nbtn"        id="nb-exponential" onclick="selNoise('exponential')">Exponential</button>
+      </div>
+      <div class="noise-desc-box" id="noise-desc"><strong>Gaussian:</strong> N(0,σ²) noise — used with (ε,δ)-DP. Best for continuous features.</div>
+    </div>
+    <div class="ctrl-card">
+      <label class="ctrl-lbl">Training Target</label>
+      <div class="noise-btns"><button class="nbtn active">Both Tasks</button></div>
+      <div class="noise-desc-box">Trains <strong>Fraud Detection</strong> + <strong>Return Risk</strong> simultaneously. Same ε budget applies to both.</div>
+    </div>
+  </div>
+  <div class="train-row">
+    <button class="btn btn-dp btn-lg" id="btn-train" onclick="trainDP()">⚡ Train Both Models</button>
+    <span class="train-status" id="train-status"></span>
+  </div>
+  <!-- Live training log terminal -->
+  <div class="terminal hidden" id="train-terminal">
+    <div class="terminal-hdr"><span class="t-dot r"></span><span class="t-dot y"></span><span class="t-dot g"></span><span class="t-title">Training Log</span></div>
+    <div class="terminal-body" id="terminal-log"></div>
+  </div>
+</div></div>
+
+<!-- 03 Real vs Noisy Gradient Live Display -->
+<div class="sec hidden" id="s-grad"><div class="sec-inner">
+  <div class="sec-hdr"><span class="step-badge step-dp">03</span><h2>Real Gradient vs Noise-Added Gradient</h2><span class="sec-tag">Core DP mechanism</span></div>
+  <p class="sec-desc">Each gradient is clipped to ‖g‖≤1 then perturbed by σ=1/ε noise. The noisy version is what the model actually learns from — protecting individual data points.</p>
+  <div class="rn-grid">
+    <div class="rn-panel rn-real">
+      <div class="rn-title"><span class="rn-dot rn-dot-r"></span>REAL Gradients (before noise)</div>
+      <div class="rn-bars" id="rn-real-bars"></div>
+    </div>
+    <div class="rn-arrow-col">
+      <div class="rn-arrow-item" id="rn-noise-label">+ σ noise<br/>(σ=<span id="rn-sigma">—</span>)</div>
+    </div>
+    <div class="rn-panel rn-noisy">
+      <div class="rn-title"><span class="rn-dot rn-dot-n"></span>NOISY Gradients (after DP)</div>
+      <div class="rn-bars" id="rn-noisy-bars"></div>
+    </div>
+  </div>
+  <!-- Full gradient table -->
+  <div class="gtable-wrap" style="margin-top:1.25rem">
+    <table class="gtable">
+      <thead><tr>
+        <th>Feature</th><th>Raw Gradient</th><th>Clipped (‖g‖≤1)</th>
+        <th>Noise Added</th><th>Noisy Gradient</th><th>Distortion %</th><th>Impact</th>
+      </tr></thead>
+      <tbody id="grad-tbody"></tbody>
+    </table>
+  </div>
+  <div class="grad-legend">
+    <span class="nl">▰ Low (&lt;50%)</span><span class="nm">▰ Med (50–150%)</span><span class="nh">▰ High (&gt;150%)</span>
+  </div>
+</div></div>
+
+<!-- 04 Results -->
+<div class="sec hidden" id="s-results"><div class="sec-inner">
+  <div class="sec-hdr"><span class="step-badge step-dp">04</span><h2>Model Performance — DP vs Baseline</h2></div>
+  <div class="rtabs">
+    <button class="rtab active" onclick="switchTask('fraud',this)">🔴 Fraud Detection</button>
+    <button class="rtab"        onclick="switchTask('return',this)">🟡 Return Risk</button>
+  </div>
+  <div id="panel-fraud">
+    <div class="metrics-grid">
+      <div class="mcard"><div class="mname">Accuracy</div><div class="mval mval-dp" id="f-acc-dp">—</div><div class="mbase">Baseline: <span id="f-acc-b">—</span></div><div class="mdiff" id="f-acc-d"></div></div>
+      <div class="mcard"><div class="mname">F1 Score</div><div class="mval mval-dp" id="f-f1-dp">—</div><div class="mbase">Baseline: <span id="f-f1-b">—</span></div><div class="mdiff" id="f-f1-d"></div></div>
+      <div class="mcard"><div class="mname">Precision</div><div class="mval mval-dp" id="f-prec-dp">—</div><div class="mbase">Baseline: <span id="f-prec-b">—</span></div></div>
+      <div class="mcard"><div class="mname">Recall</div><div class="mval mval-dp" id="f-rec-dp">—</div><div class="mbase">Baseline: <span id="f-rec-b">—</span></div></div>
+      <div class="mcard"><div class="mname">ROC-AUC</div><div class="mval mval-dp" id="f-auc-dp">—</div><div class="mbase">Baseline: <span id="f-auc-b">—</span></div></div>
+      <div class="mcard priv-card"><div class="mname">Privacy Level</div><div class="mval pval" id="f-plevel">—</div><div class="pbar-wrap"><div class="pbar" id="f-pbar"></div></div></div>
+    </div>
+  </div>
+  <div id="panel-return" class="hidden">
+    <div class="metrics-grid">
+      <div class="mcard"><div class="mname">Accuracy</div><div class="mval mval-dp" id="r-acc-dp">—</div><div class="mbase">Baseline: <span id="r-acc-b">—</span></div><div class="mdiff" id="r-acc-d"></div></div>
+      <div class="mcard"><div class="mname">F1 Score</div><div class="mval mval-dp" id="r-f1-dp">—</div><div class="mbase">Baseline: <span id="r-f1-b">—</span></div><div class="mdiff" id="r-f1-d"></div></div>
+      <div class="mcard"><div class="mname">Precision</div><div class="mval mval-dp" id="r-prec-dp">—</div><div class="mbase">Baseline: <span id="r-prec-b">—</span></div></div>
+      <div class="mcard"><div class="mname">Recall</div><div class="mval mval-dp" id="r-rec-dp">—</div><div class="mbase">Baseline: <span id="r-rec-b">—</span></div></div>
+      <div class="mcard"><div class="mname">ROC-AUC</div><div class="mval mval-dp" id="r-auc-dp">—</div><div class="mbase">Baseline: <span id="r-auc-b">—</span></div></div>
+      <div class="mcard priv-card"><div class="mname">Privacy Level</div><div class="mval pval" id="r-plevel">—</div><div class="pbar-wrap"><div class="pbar" id="r-pbar"></div></div></div>
+    </div>
+  </div>
+</div></div>
+
+<!-- 05 Charts -->
+<div class="sec hidden" id="s-charts"><div class="sec-inner">
+  <div class="sec-hdr"><span class="step-badge step-dp">05</span><h2>Privacy–Utility Trade-off Analysis</h2></div>
+  <div class="charts-grid">
+    <div class="chart-card">
+      <h3>Accuracy vs Epsilon Sweep</h3>
+      <p class="chart-desc">The DP accuracy cost — lower ε = more noise = lower accuracy but stronger privacy.</p>
+      <div class="chart-box chart-h240">
+        <canvas id="chart-sweep"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <h3>Per-Feature Noise Magnitude</h3>
+      <p class="chart-desc">Sensitive features (Amount, Age, Location) receive the highest DP noise injection at σ=1/ε.</p>
+      <div class="chart-box chart-h240">
+        <canvas id="chart-noise"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="charts-grid" style="margin-top:1.25rem">
+    <div class="chart-card">
+      <h3>DP vs Baseline — All Metrics Radar</h3>
+      <p class="chart-desc">How every metric compares at current ε against non-private baseline.</p>
+      <div class="chart-box chart-h240">
+        <canvas id="chart-radar"></canvas>
+      </div>
+    </div>
+    <div class="chart-card" id="noise-stats-card">
+      <h3>Noise Statistics Summary</h3>
+      <p class="chart-desc">Key noise parameters for the current ε and mechanism — no rendering overhead.</p>
+      <div id="noise-stats-body" style="display:flex;flex-direction:column;gap:0.6rem;margin-top:0.5rem;">
+        <div class="nstat-row"><span class="nstat-lbl">Mechanism</span><span class="nstat-val" id="ns-mech">—</span></div>
+        <div class="nstat-row"><span class="nstat-lbl">Epsilon (ε)</span><span class="nstat-val" id="ns-eps">—</span></div>
+        <div class="nstat-row"><span class="nstat-lbl">Sigma (σ = 1/ε)</span><span class="nstat-val" id="ns-sigma">—</span></div>
+        <div class="nstat-row"><span class="nstat-lbl">Expected |noise|</span><span class="nstat-val" id="ns-mean">—</span></div>
+        <div class="nstat-row"><span class="nstat-lbl">95% noise range</span><span class="nstat-val" id="ns-range">—</span></div>
+        <div class="nstat-row"><span class="nstat-lbl">Privacy guarantee</span><span class="nstat-val" id="ns-guarantee">—</span></div>
+        <div class="nstat-row"><span class="nstat-lbl">Delta (δ)</span><span class="nstat-val">1e-5</span></div>
+      </div>
+    </div>
+  </div>
+</div></div>
+
+<!-- 06 Inversion -->
+<div class="sec hidden" id="s-inv"><div class="sec-inner">
+  <div class="sec-hdr"><span class="step-badge step-dp">06</span><h2>Model Inversion Attack — Before vs After DP</h2></div>
+  <p class="sec-desc">An adversary queries the model to reconstruct individual training records. Differential Privacy raises reconstruction error to statistically infeasible levels.</p>
+  <div class="inv-grid">
+    <div class="inv-card inv-danger">
+      <div class="inv-badge">⚠ WITHOUT Differential Privacy</div>
+      <div class="inv-rows">
+        <div class="inv-row"><span class="inv-feat">Age reconstruction error</span><span class="inv-val vdanger" id="inv-nodp-age">—</span></div>
+        <div class="inv-row"><span class="inv-feat">Amount error</span><span class="inv-val vdanger" id="inv-nodp-amt">—</span></div>
+        <div class="inv-row"><span class="inv-feat">Location inference accuracy</span><span class="inv-val vdanger" id="inv-nodp-loc">—</span></div>
+        <div class="inv-row"><span class="inv-feat">Attack verdict</span><span class="inv-val vdanger" id="inv-nodp-risk">—</span></div>
+      </div>
+    </div>
+    <div class="inv-vs">VS</div>
+    <div class="inv-card inv-safe">
+      <div class="inv-badge">✓ WITH DP (ε=<span id="inv-eps">1.0</span>)</div>
+      <div class="inv-rows">
+        <div class="inv-row"><span class="inv-feat">Age reconstruction error</span><span class="inv-val vsafe" id="inv-dp-age">—</span></div>
+        <div class="inv-row"><span class="inv-feat">Amount error</span><span class="inv-val vsafe" id="inv-dp-amt">—</span></div>
+        <div class="inv-row"><span class="inv-feat">Location inference accuracy</span><span class="inv-val vsafe" id="inv-dp-loc">—</span></div>
+        <div class="inv-row"><span class="inv-feat">Attack verdict</span><span class="inv-val vsafe" id="inv-dp-risk">—</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="inv-verdict" id="inv-verdict"></div>
+</div></div>
+
+<!-- 07 Predict -->
+<div class="sec hidden" id="s-predict"><div class="sec-inner">
+  <div class="sec-hdr"><span class="step-badge step-dp">07</span><h2>Live Transaction Prediction</h2><span class="sec-tag">DP-trained model</span></div>
+  <p class="sec-desc">Enter a new transaction. The privacy-trained model predicts Fraud Risk AND Return Risk simultaneously — using the noisy, protected model.</p>
+  <div class="pform">
+    <div class="form-grid">
+      <div class="fgroup"><label>Amount (₹)</label><input type="number" id="p-amt" value="299" class="finput"/></div>
+      <div class="fgroup"><label>Customer Age</label><input type="number" id="p-age" value="28" class="finput"/></div>
+      <div class="fgroup"><label>Quantity</label><input type="number" id="p-qty" value="2" class="finput"/></div>
+      <div class="fgroup"><label>Account Age (days)</label><input type="number" id="p-accage" value="365" class="finput"/></div>
+      <div class="fgroup"><label>Product Category</label>
+        <select id="p-cat" class="finput">
+          <option value="0">Electronics</option><option value="1">Clothing</option>
+          <option value="2">Footwear</option><option value="3">Books</option>
+          <option value="4">Home &amp; Kitchen</option><option value="5">Sports</option>
+        </select>
+      </div>
+      <div class="fgroup"><label>Payment Method</label>
+        <select id="p-pay" class="finput">
+          <option value="0">Credit Card</option><option value="1">Debit Card</option>
+          <option value="2">UPI</option><option value="3">Net Banking</option><option value="4">Wallet</option>
+        </select>
+      </div>
+      <div class="fgroup"><label>Device Used</label>
+        <select id="p-dev" class="finput">
+          <option value="0">Mobile</option><option value="1">Desktop</option><option value="2">Tablet</option>
+        </select>
+      </div>
+      <div class="fgroup"><label>Location</label>
+        <select id="p-loc" class="finput">
+          <option value="0">Tiruppur</option><option value="1">Chennai</option>
+          <option value="2">Mumbai</option><option value="3">Delhi</option>
+          <option value="4">Kolkata</option><option value="5">Bangalore</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn btn-dp btn-lg" onclick="predictDP()">🔍 Predict Both Risks</button>
+    <div class="pred-out hidden" id="pred-out">
+      <div class="pred-cards" style="margin-top:1.25rem">
+        <div class="pcard" id="pc-fraud">
+          <div class="pcard-label">Fraud Detection</div>
+          <div class="pcard-verdict" id="pc-fraud-v">—</div>
+          <div class="pcard-prob">Confidence: <span id="pc-fraud-p">—</span>%</div>
+          <div class="pbar-w"><div class="pbar-v" id="pc-fraud-bar"></div></div>
+        </div>
+        <div class="pcard" id="pc-return">
+          <div class="pcard-label">Return Risk</div>
+          <div class="pcard-verdict" id="pc-return-v">—</div>
+          <div class="pcard-prob">Probability: <span id="pc-return-p">—</span>%</div>
+          <div class="pbar-w"><div class="pbar-v" id="pc-return-bar"></div></div>
+        </div>
+        <div class="pcard" id="pc-dec">
+          <div class="pcard-label">System Decision</div>
+          <div class="pcard-verdict" id="pc-dec-v">—</div>
+          <div class="pcard-prob" id="pc-dec-sub">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div></div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/dp.js"></script>{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}PrivacyPulse — Privacy-Preserving ML{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="hero-inner">
+    <div class="hero-eyebrow"><span class="eyebrow-dot"></span>E-Commerce · Fraud Detection · Privacy ML</div>
+    <h1 class="hero-title">Privacy<em>Pulse</em></h1>
+    <p class="hero-sub">Two dashboards. One mission — machine learning that<br/>never compromises individual privacy.</p>
+
+    <div class="hero-cards">
+      <a href="/dp" class="hcard hcard-dp">
+        <div class="hcard-num">Dashboard 01</div>
+        <div class="hcard-icon">◈</div>
+        <h2>Differential Privacy</h2>
+        <p>Noise-injected gradient training that mathematically guarantees individual records cannot be reconstructed. Tune epsilon live and see the privacy-utility trade-off in real time.</p>
+        <div class="hcard-pills">
+          <span class="pill">ε-DP</span><span class="pill">Laplace</span><span class="pill">Gaussian</span><span class="pill">Exponential</span>
+        </div>
+        <div class="hcard-arrow">→</div>
+      </a>
+      <a href="/fl" class="hcard hcard-fl">
+        <div class="hcard-num">Dashboard 02</div>
+        <div class="hcard-icon">⬡</div>
+        <h2>Federated Learning</h2>
+        <p>5 regional clients — North, South, East, West, Central — collaborate via FedAvg without sharing a single byte of raw data. Server aggregates weights only.</p>
+        <div class="hcard-pills">
+          <span class="pill">FedAvg</span><span class="pill">5 Clients</span><span class="pill">1 Server</span><span class="pill">0 bytes shared</span>
+        </div>
+        <div class="hcard-arrow">→</div>
+      </a>
+    </div>
+
+    <div class="hero-stats">
+      <div class="hstat"><span class="hstat-n">1.47M</span><span class="hstat-l">Transactions</span></div>
+      <div class="hstat-sep"></div>
+      <div class="hstat"><span class="hstat-n">2</span><span class="hstat-l">ML Tasks</span></div>
+      <div class="hstat-sep"></div>
+      <div class="hstat"><span class="hstat-n">5</span><span class="hstat-l">FL Clients</span></div>
+      <div class="hstat-sep"></div>
+      <div class="hstat"><span class="hstat-n">3</span><span class="hstat-l">Noise Types</span></div>
+      <div class="hstat-sep"></div>
+      <div class="hstat"><span class="hstat-n">0 bytes</span><span class="hstat-l">Raw Data Shared</span></div>
+    </div>
+  </div>
+</section>
+{% endblock %}
